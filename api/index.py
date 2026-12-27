@@ -5,7 +5,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from fastapi import APIRouter, FastAPI, Query
+from fastapi import APIRouter, FastAPI, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
@@ -20,7 +20,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# टेस्टिंग के लिए fallback; काम होते ही Google Cloud में key rotate/revoke कर दें।
 DEFAULT_YT_API_KEY = "AIzaSyDkiU1gEV-xirnhjUlIiGo1Ms3koYFjoLU"
 DEFAULT_AUTH_EMAIL = "chxfirebase@gmail.com"
 DEFAULT_AUTH_PASSWORD = "CHXARYAN"
@@ -144,7 +143,9 @@ app.include_router(router, prefix="/api")
 
 
 @app.get("/")
-def serve_app():
+@app.get("/api/index.py")
+@app.get("/index.py")
+def serve_app(request: Request):
     index_file = ROOT_DIR / "index.html"
     if index_file.exists():
         return FileResponse(index_file, media_type="text/html")
