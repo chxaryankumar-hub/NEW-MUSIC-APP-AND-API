@@ -5,7 +5,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from fastapi import FastAPI, Query
+from fastapi import APIRouter, FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
@@ -37,8 +37,10 @@ class LoginPayload(BaseModel):
     password: str
 
 
-@app.get("/health")
-@app.get("/api/health")
+router = APIRouter()
+
+
+@router.get("/health")
 def health():
     return {
         "ok": True,
@@ -48,24 +50,14 @@ def health():
     }
 
 
-@app.get("/")
-def serve_app():
-    index_file = ROOT_DIR / "index.html"
-    if index_file.exists():
-        return FileResponse(index_file, media_type="text/html")
-    return JSONResponse(status_code=404, content={"error": "index.html not found"})
-
-
-@app.post("/login")
-@app.post("/api/login")
+@router.post("/login")
 def login(payload: LoginPayload):
     if payload.email.strip() == AUTH_EMAIL and payload.password == AUTH_PASSWORD:
         return {"ok": True, "token": "chx-session-ok"}
     return JSONResponse(status_code=401, content={"ok": False, "error": "Invalid credentials"})
 
 
-@app.get("/search")
-@app.get("/api/search")
+@router.get("/search")
 def search_videos(
     q: str = Query(..., min_length=1),
     max_results: int = Query(16, ge=1, le=30),
@@ -132,8 +124,7 @@ def search_videos(
         return JSONResponse(status_code=500, content={"error": str(e), "items": []})
 
 
-@app.get("/stream")
-@app.get("/api/stream")
+@router.get("/stream")
 def get_stream(video_id: str = Query(..., min_length=3)):
     watch_url = f"https://www.youtube.com/watch?v={video_id}"
     return JSONResponse(
@@ -146,3 +137,15 @@ def get_stream(video_id: str = Query(..., min_length=3)):
             "stream_url": None,
         },
     )
+
+
+app.include_router(router)
+app.include_router(router, prefix="/api")
+
+
+@app.get("/")
+def serve_app():
+    index_file = ROOT_DIR / "index.html"
+    if index_file.exists():
+        return FileResponse(index_file, media_type="text/html")
+    return JSONResponse(status_code=404, content={"error": "index.html not found"})
