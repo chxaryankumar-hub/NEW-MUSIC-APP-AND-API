@@ -38,6 +38,7 @@ class LoginPayload(BaseModel):
 
 
 @app.get("/health")
+@app.get("/api/health")
 def health():
     return {
         "ok": True,
@@ -56,6 +57,7 @@ def serve_app():
 
 
 @app.post("/login")
+@app.post("/api/login")
 def login(payload: LoginPayload):
     if payload.email.strip() == AUTH_EMAIL and payload.password == AUTH_PASSWORD:
         return {"ok": True, "token": "chx-session-ok"}
@@ -63,6 +65,7 @@ def login(payload: LoginPayload):
 
 
 @app.get("/search")
+@app.get("/api/search")
 def search_videos(
     q: str = Query(..., min_length=1),
     max_results: int = Query(16, ge=1, le=30),
@@ -113,7 +116,7 @@ def search_videos(
                     "published_at": snippet.get("publishedAt", ""),
                     "art": thumb_url,
                     "watch_url": f"https://www.youtube.com/watch?v={vid}",
-                    "stream_api": f"/stream?video_id={vid}",
+                    "stream_api": f"/api/stream?video_id={vid}",
                 }
             )
 
@@ -130,6 +133,7 @@ def search_videos(
 
 
 @app.get("/stream")
+@app.get("/api/stream")
 def get_stream(video_id: str = Query(..., min_length=3)):
     watch_url = f"https://www.youtube.com/watch?v={video_id}"
     return JSONResponse(
@@ -142,11 +146,3 @@ def get_stream(video_id: str = Query(..., min_length=3)):
             "stream_url": None,
         },
     )
-
-
-@app.get("/{full_path:path}")
-def spa_fallback(full_path: str):
-    index_file = ROOT_DIR / "index.html"
-    if index_file.exists():
-        return FileResponse(index_file, media_type="text/html")
-    return JSONResponse(status_code=404, content={"error": "Not found"})
