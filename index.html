@@ -327,22 +327,40 @@
     async function fetchSongs(query, listId, countId) {
       const listEl = document.getElementById(listId);
       listEl.innerHTML = `<div class="loader">"${escapeHtml(query)}" लोड हो रहा है...</div>`;
-      try {
-        const res = await fetch(`${API_BASE}/search?q=${encodeURIComponent(query)}&max_results=16`);
-        const data = await res.json();
-        if (!res.ok) {
-          showFetchError(`HTTP ${res.status}: ${data.error || "Search failed"}`);
-          listEl.innerHTML = `<div class="loader">API Error ${res.status}</div>`;
+
+      const urls = [
+        `${API_BASE}/api/search?q=${encodeURIComponent(query)}&max_results=16`,
+        `${API_BASE}/search?q=${encodeURIComponent(query)}&max_results=16`
+      ];
+
+      let lastErr = "HTML returned instead of JSON";
+      for (const url of urls) {
+        try {
+          const res = await fetch(url);
+          const text = await res.text();
+          const trimmed = text.trim();
+          if (trimmed.startsWith("<!DOCTYPE") || trimmed.startsWith("<html")) {
+            lastErr = `${url} ने HTML लौटाया`;
+            continue;
+          }
+          const data = JSON.parse(trimmed);
+          if (!res.ok) {
+            showFetchError(`HTTP ${res.status}: ${data.error || "Search failed"}`);
+            listEl.innerHTML = `<div class="loader">API Error ${res.status}</div>`;
+            return;
+          }
+          clearFetchError();
+          const items = data.items || [];
+          if (countId) document.getElementById(countId).textContent = `${items.length} songs`;
+          renderSquareSongs(items, listEl);
           return;
+        } catch (err) {
+          lastErr = err.message;
         }
-        clearFetchError();
-        const items = data.items || [];
-        if (countId) document.getElementById(countId).textContent = `${items.length} songs`;
-        renderSquareSongs(items, listEl);
-      } catch (err) {
-        showFetchError(`Failed to fetch: ${err.message}`);
-        listEl.innerHTML = `<div class="loader">कनेक्शन फेल हुआ।</div>`;
       }
+
+      showFetchError(`API route HTML लौटा रहा है (${lastErr})। Vercel Logs में /api/index.py चेक करें।`);
+      listEl.innerHTML = `<div class="loader">कनेक्शन फेल हुआ।</div>`;
     }
 
     function renderSquareSongs(items, listEl) {
@@ -416,23 +434,28 @@
       const password = document.getElementById("loginPass").value.trim();
       const msgEl = document.getElementById("authMsg");
       msgEl.textContent = "Logging in...";
-      try {
-        const res = await fetch(`${API_BASE}/login`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, password })
-        });
-        const data = await res.json();
-        if (res.ok && data.ok) {
-          msgEl.textContent = "Login Success!";
-          document.getElementById("profileName").textContent = email.split("@")[0].toUpperCase();
-          document.getElementById("profileEmail").textContent = `${email} • Verified`;
-        } else {
-          msgEl.textContent = data.error || "Invalid credentials";
-        }
-      } catch (e) {
-        msgEl.textContent = "Failed to fetch: " + e.message;
+      const endpoints = [`${API_BASE}/api/login`, `${API_BASE}/login`];
+      for (const url of endpoints) {
+        try {
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email, password })
+          });
+          const text = await res.text();
+          if (text.trim().startsWith("<!DOCTYPE") || text.trim().startsWith("<html")) continue;
+          const data = JSON.parse(text);
+          if (res.ok && data.ok) {
+            msgEl.textContent = "Login Success!";
+            document.getElementById("profileName").textContent = email.split("@")[0].toUpperCase();
+            document.getElementById("profileEmail").textContent = `${email} • Verified`;
+          } else {
+            msgEl.textContent = data.error || "Invalid credentials";
+          }
+          return;
+        } catch (_) {}
       }
+      msgEl.textContent = "Login endpoint HTML लौटा रहा है।";
     }
 
     function doSignup() {
