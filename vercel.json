@@ -1,9 +1,9 @@
 {
   "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index" },
     { "source": "/health", "destination": "/api/index" },
     { "source": "/login", "destination": "/api/index" },
     { "source": "/search", "destination": "/api/index" },
-    { "source": "/stream", "destination": "/api/index" },
-    { "source": "/(.*)", "destination": "/api/index" }
+    { "source": "/stream", "destination": "/api/index" }
   ]
 }
